@@ -1,0 +1,65 @@
+name: news-digest
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"    # 30분마다 (정각 혼잡 회피). 보고 시각은 config.yaml에서 설정
+  workflow_dispatch: {}         # 수동 실행 / 대시보드 '저장 후 바로 실행'
+
+permissions:
+  contents: write   # config.yaml 저장, state 브랜치 저장
+  models: read      # GitHub Models(무료 LLM 보조) 사용
+
+concurrency:
+  group: news-digest
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Load state branch
+        run: |
+          git config user.name "news-digest-bot"
+          git config user.email "news-digest-bot@users.noreply.github.com"
+          if git fetch origin state 2>/dev/null; then
+            git worktree add -B state .state origin/state
+          else
+            git worktree add --orphan -b state .state
+          fi
+
+      - name: Run digest
+        id: digest
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m digest.main
+
+      - name: Save state
+        if: always()
+        run: |
+          # 이력을 쌓지 않고 항상 1개 커밋으로 덮어써 저장소 용량 증가 방지
+          cd .state
+          git checkout -q --orphan snapshot
+          git add -A
+          git commit -q -m "state $(date -u +%FT%TZ)"
+          git push -q -f origin snapshot:state
+
+      - name: Save config changed by bot commands
+        if: steps.digest.outputs.config_changed == 'true'
+        run: |
+          git add config.yaml
+          git commit -q -m "config: 봇 명령으로 설정 변경"
+          git pull -q --rebase origin "${GITHUB_REF_NAME}"
+          git push -q origin "HEAD:${GITHUB_REF_NAME}"

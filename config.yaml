@@ -1,0 +1,21 @@
+channels:
+  - id: example_channel
+    enabled: false
+keywords:
+  urgent: [공개매수, 블록딜, 우선협상대상자]
+  high: [IPO, 상장, 수요예측, 유상증자, 무상증자, CB, EB, BW, 전환사채, 인수, 매각, M&A, 인수금융, 지분 매각, 경영권]
+  exclude: [이벤트, 광고, 무료 체험, 구독 이벤트]
+watchlist: []
+schedule:
+  daily: ["08:00", "12:00", "18:00"]
+  weekdays_only: true
+  weekly: "FRI 19:00"
+  urgent_alert: true
+  send_empty: false
+summary:
+  max_items: 10
+  first_run_lookback_hours: 12
+llm:
+  gemini_model: gemini-flash-latest
+  github_model: openai/gpt-4.1-mini
+dashboard_url: ""

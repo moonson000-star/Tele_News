@@ -1,0 +1,142 @@
+"""config.yaml 로드·검증·저장."""
+from __future__ import annotations
+
+import copy
+import re
+from pathlib import Path
+
+import yaml
+
+DEFAULTS: dict = {
+    "channels": [],
+    "keywords": {"urgent": [], "high": [], "exclude": []},
+    "watchlist": [],
+    "schedule": {
+        "daily": ["08:00", "12:00", "18:00"],
+        "weekdays_only": True,
+        "weekly": "FRI 19:00",
+        "urgent_alert": True,
+        "send_empty": False,
+    },
+    "summary": {"max_items": 10, "first_run_lookback_hours": 12},
+    "llm": {"gemini_model": "gemini-flash-latest", "github_model": "openai/gpt-4.1-mini"},
+    "dashboard_url": "",
+}
+
+TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
+DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+CHANNEL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{3,31}$")
+
+
+class ConfigError(ValueError):
+    pass
+
+
+def normalize_channel(raw: str) -> str:
+    """'@abc', 't.me/abc', 'https://t.me/s/abc/123' → 'abc'"""
+    s = raw.strip()
+    s = re.sub(r"^https?://", "", s)
+    s = re.sub(r"^(www\.)?t(elegram)?\.me/", "", s)
+    s = re.sub(r"^s/", "", s)
+    s = s.lstrip("@").split("/")[0].split("?")[0]
+    return s
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in (over or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def _str_list(v, field: str) -> list[str]:
+    if v is None:
+        return []
+    if isinstance(v, str):
+        v = [x for x in re.split(r"[,\n]", v)]
+    if not isinstance(v, list):
+        raise ConfigError(f"{field}: 목록 형식이어야 합니다")
+    return [str(x).strip() for x in v if str(x).strip()]
+
+
+def validate(cfg: dict) -> dict:
+    """형식 검증 + 정규화. 문제 있으면 ConfigError."""
+    if not isinstance(cfg, dict):
+        raise ConfigError("최상위가 key: value 형식이 아닙니다")
+    cfg = _merge(DEFAULTS, cfg)
+
+    chans = []
+    seen = set()
+    for i, c in enumerate(cfg.get("channels") or []):
+        if isinstance(c, str):
+            c = {"id": c, "enabled": True}
+        if not isinstance(c, dict) or "id" not in c:
+            raise ConfigError(f"channels[{i}]: id가 없습니다")
+        cid = normalize_channel(str(c["id"]))
+        if not CHANNEL_RE.match(cid):
+            raise ConfigError(f"channels[{i}]: 채널 아이디 형식 오류 ({c['id']})")
+        if cid.lower() in seen:
+            continue
+        seen.add(cid.lower())
+        chans.append({"id": cid, "enabled": bool(c.get("enabled", True))})
+    cfg["channels"] = chans
+
+    kw = cfg["keywords"]
+    for tier in ("urgent", "high", "exclude"):
+        kw[tier] = _str_list(kw.get(tier), f"keywords.{tier}")
+
+    wl = []
+    for i, w in enumerate(cfg.get("watchlist") or []):
+        if isinstance(w, str):
+            w = {"name": w}
+        if not isinstance(w, dict) or not str(w.get("name", "")).strip():
+            raise ConfigError(f"watchlist[{i}]: name이 없습니다")
+        wl.append({"name": str(w["name"]).strip(), "alias": _str_list(w.get("alias"), f"watchlist[{i}].alias")})
+    cfg["watchlist"] = wl
+
+    sch = cfg["schedule"]
+    sch["daily"] = _str_list(sch.get("daily"), "schedule.daily")
+    for t in sch["daily"]:
+        if not TIME_RE.match(t):
+            raise ConfigError(f"schedule.daily: 시각 형식 오류 ({t}) — 예: 08:00")
+    sch["daily"] = sorted({f"{int(t.split(':')[0]):02d}:{t.split(':')[1]}" for t in sch["daily"]})
+    weekly = str(sch.get("weekly") or "off").strip().upper()
+    if weekly not in ("OFF", ""):
+        parts = weekly.split()
+        if len(parts) != 2 or parts[0] not in DAYS or not TIME_RE.match(parts[1]):
+            raise ConfigError(f"schedule.weekly: 형식 오류 ({weekly}) — 예: FRI 19:00 또는 off")
+        sch["weekly"] = weekly
+    else:
+        sch["weekly"] = "off"
+    for b in ("weekdays_only", "urgent_alert", "send_empty"):
+        sch[b] = bool(sch.get(b))
+
+    sm = cfg["summary"]
+    try:
+        sm["max_items"] = max(1, min(50, int(sm.get("max_items", 10))))
+        sm["first_run_lookback_hours"] = max(1, min(72, int(sm.get("first_run_lookback_hours", 12))))
+    except (TypeError, ValueError) as e:
+        raise ConfigError(f"summary: 숫자 형식 오류 ({e})")
+    cfg["dashboard_url"] = str(cfg.get("dashboard_url") or "")
+    return cfg
+
+
+def load(path: Path) -> dict:
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        mark = getattr(e, "problem_mark", None)
+        where = f" ({mark.line + 1}번째 줄)" if mark else ""
+        raise ConfigError(f"YAML 문법 오류{where}") from e
+    return validate(raw)
+
+
+def dump(cfg: dict) -> str:
+    return yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False, default_flow_style=None, width=200)
+
+
+def save(path: Path, cfg: dict) -> None:
+    path.write_text(dump(cfg), encoding="utf-8")
