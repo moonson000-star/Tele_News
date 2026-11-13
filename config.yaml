@@ -16,6 +16,8 @@ summary:
   max_items: 10
   first_run_lookback_hours: 12
 llm:
+  order: [gemini, claude, github]
   gemini_model: gemini-flash-latest
+  claude_model: sonnet
   github_model: openai/gpt-4.1-mini
 dashboard_url: ""

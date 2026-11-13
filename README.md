@@ -1,6 +1,6 @@
 # 📰 텔레그램 뉴스 다이제스트 봇
 
-지정한 **공개 텔레그램 채널**의 메시지를 30분마다 수집 → 중복 제거·키워드 분류 → 정해진 시각에 **무료 LLM(Gemini, 대체: GitHub Models)** 으로 요약 → **내 텔레그램 봇**으로 전송합니다.
+지정한 **공개 텔레그램 채널**의 메시지를 30분마다 수집 → 중복 제거·키워드 분류 → 정해진 시각에 **LLM(기본 순서: Gemini 무료 → Claude 구독 → GitHub Models 무료)** 으로 요약 → **내 텔레그램 봇**으로 전송합니다.
 설정은 **봇 명령어** 또는 **웹 대시보드**로 바꾸며, 다음 실행(최대 약 30분)부터 반영됩니다.
 
 | 구성 | 위치 |
@@ -21,19 +21,29 @@
 4. **결제(Billing)를 연결하지 마세요.** 연결하지 않으면 무료 등급으로 유지됩니다.
    - 무료 등급은 입력 내용이 Google 제품 개선에 쓰일 수 있습니다 → 이 봇은 공개 채널 뉴스 본문만 보내고, Watchlist·설정은 보내지 않습니다.
 
+### 1-2) (선택) Claude 구독 토큰 발급 — Gemini 실패 시 보조 엔진
+Claude **개인 Pro/Max 구독**으로 요약합니다(API 과금 없음, 구독 사용량 차감). PC에서 1회만 하면 됩니다.
+1. Claude Code 설치 (터미널)
+   - Mac/Linux: `curl -fsSL https://claude.ai/install.sh | bash`
+   - Windows PowerShell: `irm https://claude.ai/install.ps1 | iex`
+2. 터미널에서 `claude setup-token` 실행 → 브라우저가 열리면 Claude 계정으로 로그인·승인
+3. 터미널에 출력된 토큰(1년 유효)을 복사 → 아래 3)에서 `CLAUDE_CODE_OAUTH_TOKEN` 으로 등록
+   - 토큰은 어디에도 자동 저장되지 않습니다. 채팅·메모·코드에 붙여넣지 마세요.
+
 ### 2) 내 텔레그램 chat_id 확인
 1. 내 봇에게 아무 메시지나 보냅니다 (예: `hi`).
 2. 브라우저에서 `https://api.telegram.org/bot<봇토큰>/getUpdates` 열기
 3. 결과에서 `"chat":{"id":123456789,…}` 의 숫자가 chat_id 입니다.
 
 ### 3) GitHub Secrets 등록 (이 비공개 저장소)
-**Settings → Secrets and variables → Actions → New repository secret** 에서 3개 등록:
+**Settings → Secrets and variables → Actions → New repository secret** 에서 등록 (`CLAUDE_CODE_OAUTH_TOKEN`은 선택):
 
 | 이름 | 값 |
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | BotFather에서 받은 봇 토큰 |
 | `TELEGRAM_CHAT_ID` | 2)에서 확인한 숫자 |
 | `GEMINI_API_KEY` | 1)에서 발급한 키 |
+| `CLAUDE_CODE_OAUTH_TOKEN` | 1-2)에서 발급한 토큰 (선택) |
 
 ### 4) 첫 실행
 1. **Actions** 탭 → (처음이면 활성화 버튼) → `news-digest` → **Run workflow**
@@ -77,12 +87,14 @@ GitHub 무료 플랜에서는 비공개 저장소를 Pages로 띄울 수 없어,
 - **중복 제거**: 같은 기사 링크 또는 본문 유사도(3-gram Jaccard ≥ 0.55) → 하나로 묶고 `[채널 외 N]` 표기. LLM이 같은 사건을 추가로 묶음.
 - **키워드**: 🔴 긴급 = 즉시 알림 + 리포트 상단 고정 / 🟡 중요 = 우선 배치 / ⚪ 제외 = 리포트에서 제거(건수만 표시).
 - **보고 시각**: 설정 시각 이후 첫 실행(보통 +7분 내외, GitHub 혼잡 시 지연)에 발송, 2시간 넘게 밀리면 다음 보고로 이월.
-- **요약 엔진**: Gemini → 실패·한도 초과 시 GitHub Models → 그래도 실패 시 키워드 우선순위 목록(요약 없이)으로 발송.
+- **요약 엔진**: `config.yaml`의 `llm.order`(대시보드 '요약 엔진 순서') 순서대로 시도. 키가 없거나 실패·한도 초과면 다음 엔진, 모두 실패하면 키워드 우선순위 목록(요약 없이)으로 발송.
+  - Claude 엔진은 필요할 때만 Claude Code CLI를 설치해 도구(파일·명령 실행)를 모두 끈 상태로 1회 호출합니다.
 - **설정 파일 오류**: 직전 정상 설정으로 계속 동작하고 봇으로 1회 알림.
 
 ## 비용
 - GitHub Actions: 비공개 저장소 무료 한도(월 2,000분) 내 — 30분 주기 × 약 1분 ≈ 월 1,440분(추정).
 - Gemini / GitHub Models: 무료 등급 (하루 약 5~15회 호출 예상).
+- Claude: 개인 구독 사용량에서 차감(별도 과금 없음). 한도 도달 시 다음 엔진으로 자동 전환.
 
 ## 개발
 ```bash

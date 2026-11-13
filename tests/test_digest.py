@@ -246,3 +246,24 @@ def test_bad_config_uses_last_good(tmp_path: Path):
     bot = FakeBot()
     run(root, sd, now=NOW.replace(hour=11), bot=bot, fetch=lambda u: "")
     assert not any("설정 파일 오류" in s for s in bot.sent)   # 같은 오류는 1회만 알림
+
+
+def test_engine_order_and_skip_missing_keys(monkeypatch):
+    calls = []
+    monkeypatch.setattr(llm, "call_gemini", lambda *a, **k: calls.append("gemini") or (_ for _ in ()).throw(RuntimeError("429")))
+    monkeypatch.setattr(llm, "call_claude", lambda *a, **k: calls.append("claude") or '{"overview":"c","items":[]}')
+    monkeypatch.setattr(llm, "call_github", lambda *a, **k: calls.append("github") or '{"overview":"g","items":[]}')
+    item = [{"i": 0, "p": "normal", "ch": "a", "t": "hi"}]
+    monkeypatch.setenv("GEMINI_API_KEY", "k"); monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "c"); monkeypatch.setenv("GITHUB_TOKEN", "t")
+    _, prov = llm.summarize(item, 5, {"order": ["gemini", "claude", "github"]})
+    assert prov == "claude" and calls == ["gemini", "claude"]
+    calls.clear()
+    _, prov = llm.summarize(item, 5, {"order": ["github", "gemini"]})
+    assert prov == "github" and calls == ["github"]
+    calls.clear()
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN")        # 키 없는 엔진은 건너뜀
+    _, prov = llm.summarize(item, 5, {"order": ["claude"]})
+    assert prov == "none" and calls == []
+    assert cfgmod.validate({"llm": {"order": "Claude, gemini"}})["llm"]["order"] == ["claude", "gemini"]
+    with pytest.raises(cfgmod.ConfigError):
+        cfgmod.validate({"llm": {"order": ["gpt"]}})

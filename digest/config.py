@@ -19,13 +19,21 @@ DEFAULTS: dict = {
         "send_empty": False,
     },
     "summary": {"max_items": 10, "first_run_lookback_hours": 12},
-    "llm": {"gemini_model": "gemini-flash-latest", "github_model": "openai/gpt-4.1-mini"},
+    "llm": {
+        "order": ["gemini", "claude", "github"],
+        "gemini_model": "gemini-flash-latest",
+        "claude_model": "sonnet",
+        "github_model": "openai/gpt-4.1-mini",
+    },
     "dashboard_url": "",
 }
 
 TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 CHANNEL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{3,31}$")
+
+
+ENGINES = ("gemini", "claude", "github")
 
 
 class ConfigError(ValueError):
@@ -120,6 +128,15 @@ def validate(cfg: dict) -> dict:
         sm["first_run_lookback_hours"] = max(1, min(72, int(sm.get("first_run_lookback_hours", 12))))
     except (TypeError, ValueError) as e:
         raise ConfigError(f"summary: 숫자 형식 오류 ({e})")
+    llm = cfg["llm"]
+    order = []
+    for e in _str_list(llm.get("order"), "llm.order"):
+        e = e.lower()
+        if e not in ENGINES:
+            raise ConfigError(f"llm.order: 알 수 없는 엔진 ({e}) — gemini, claude, github 중 선택")
+        if e not in order:
+            order.append(e)
+    llm["order"] = order   # 빈 목록이면 LLM 없이 키워드 목록만 전송
     cfg["dashboard_url"] = str(cfg.get("dashboard_url") or "")
     return cfg
 

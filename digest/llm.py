@@ -1,4 +1,9 @@
-"""무료 LLM 요약: Gemini API(1순위) → GitHub Models(2순위) → 실패 시 None.
+"""LLM 요약. 엔진 순서는 config.yaml의 llm.order로 지정 (기본: gemini → claude → github).
+
+- gemini: Gemini API 무료 등급 (GEMINI_API_KEY)
+- claude: Claude 구독 — Claude Code CLI 비대화형 실행 (CLAUDE_CODE_OAUTH_TOKEN, `claude setup-token`으로 발급)
+- github: GitHub Models 무료 등급 (Actions 내장 GITHUB_TOKEN)
+모두 실패하면 None → 호출 측이 키워드 우선순위 목록으로 대체.
 
 Watchlist·설정값은 프롬프트에 넣지 않는다. 공개 채널 메시지 본문만 전송.
 """
@@ -8,6 +13,9 @@ import json
 import logging
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 
 import requests
 
@@ -80,9 +88,42 @@ def call_github(system: str, user: str, model: str, token: str, timeout: int = 9
     return r.json()["choices"][0]["message"]["content"]
 
 
+def _claude_bin() -> str:
+    """claude CLI 경로. 없으면 이 시점에만 설치(실행 시간 절약을 위해 필요할 때만)."""
+    path = shutil.which("claude")
+    if path:
+        return path
+    log.info("Claude Code CLI 설치 중…")
+    subprocess.run(["npm", "install", "-g", "--silent", "@anthropic-ai/claude-code"], check=True,
+                   stdout=subprocess.DEVNULL, timeout=240)
+    path = shutil.which("claude")
+    if not path:
+        raise RuntimeError("claude CLI 설치 실패")
+    return path
+
+
+def call_claude(system: str, user: str, model: str, timeout: int = 240) -> str:
+    """Claude 구독으로 1회 요약. 도구(파일·명령 실행 등)는 모두 끈 상태로, 빈 임시 폴더에서 실행."""
+    cmd = [_claude_bin(), "-p", "--model", model, "--output-format", "json", "--tools", "",
+           "--system-prompt", system, "--no-session-persistence", "--strict-mcp-config"]
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GEMINI_API_KEY",
+                                                           "TELEGRAM_BOT_TOKEN")}
+    with tempfile.TemporaryDirectory() as tmp:
+        r = subprocess.run(cmd, input=user, capture_output=True, text=True, timeout=timeout, cwd=tmp, env=env)
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"claude 실행 실패(exit {r.returncode}): {r.stderr[-300:]}") from None
+    if data.get("is_error") or r.returncode != 0:
+        raise RuntimeError(f"claude 오류: {str(data.get('result', ''))[:300]}")
+    return data["result"]
+
+
+ENGINES = ("gemini", "claude", "github")
+
 # 공급자별 1회 요청에 넣을 본문 글자 수 상한(대략). GitHub Models 무료 등급은 요청당 토큰 한도가 작음.
-BUDGET = {"gemini": 60000, "github": 5000}
-PER_ITEM = {"gemini": 400, "github": 180}
+BUDGET = {"gemini": 60000, "claude": 60000, "github": 5000}
+PER_ITEM = {"gemini": 400, "claude": 400, "github": 180}
 
 
 def _chunks(items: list[dict], provider: str) -> list[list[dict]]:
@@ -102,11 +143,16 @@ def _chunks(items: list[dict], provider: str) -> list[list[dict]]:
 
 def summarize(items: list[dict], max_items: int, llm_cfg: dict, usage: dict | None = None) -> tuple[dict | None, str]:
     """items: [{"i": int, "p": tier, "ch": str, "t": text}] → ({overview, items}, provider)."""
-    providers = []
-    if os.environ.get("GEMINI_API_KEY"):
-        providers.append(("gemini", lambda s, u: call_gemini(s, u, llm_cfg["gemini_model"], os.environ["GEMINI_API_KEY"])))
-    if os.environ.get("GITHUB_TOKEN"):
-        providers.append(("github", lambda s, u: call_github(s, u, llm_cfg["github_model"], os.environ["GITHUB_TOKEN"])))
+    available = {
+        "gemini": (os.environ.get("GEMINI_API_KEY"),
+                   lambda s, u: call_gemini(s, u, llm_cfg.get("gemini_model", "gemini-flash-latest"), os.environ["GEMINI_API_KEY"])),
+        "claude": (os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
+                   lambda s, u: call_claude(s, u, llm_cfg.get("claude_model", "sonnet"))),
+        "github": (os.environ.get("GITHUB_TOKEN"),
+                   lambda s, u: call_github(s, u, llm_cfg.get("github_model", "openai/gpt-4.1-mini"), os.environ["GITHUB_TOKEN"])),
+    }
+    order = llm_cfg.get("order") or list(ENGINES)
+    providers = [(n, available[n][1]) for n in order if n in available and available[n][0]]
     if not items:
         return {"overview": "", "items": []}, "none"
 

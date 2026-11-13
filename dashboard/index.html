@@ -110,8 +110,14 @@ code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:12px}
     <div class="grid">
       <label class="field"><span>리포트 최대 항목 수</span><input id="maxItems" type="number" min="1" max="50"></label>
       <label class="field"><span>첫 수집 시 과거 범위(시간)</span><input id="lookback" type="number" min="1" max="72"></label>
+    </div>
+    <p class="hint" style="margin-top:14px"><b>요약 엔진 순서</b> — 위에서부터 시도하고, 실패·한도 초과·키 미등록이면 다음 엔진으로 넘어갑니다. 모두 실패하면 요약 없이 키워드 우선순위 목록을 보냅니다.</p>
+    <div class="list" id="engList"></div>
+    <div class="grid" style="margin-top:12px">
       <label class="field"><span>Gemini 모델</span><input id="gModel"></label>
-      <label class="field"><span>GitHub Models 모델(보조)</span><input id="ghModel"></label>
+      <label class="field"><span>Claude 모델 (구독)</span>
+        <select id="cModel"><option value="sonnet">Sonnet (권장)</option><option value="haiku">Haiku (사용량 절약)</option><option value="opus">Opus (고품질·사용량 큼)</option></select></label>
+      <label class="field"><span>GitHub Models 모델</span><input id="ghModel"></label>
     </div>
   </section>
 
@@ -199,6 +205,21 @@ function render(){
   $('lookback').value = cfg.summary.first_run_lookback_hours ?? 12;
   $('gModel').value = cfg.llm.gemini_model ?? 'gemini-flash-latest';
   $('ghModel').value = cfg.llm.github_model ?? 'openai/gpt-4.1-mini';
+  $('cModel').value = cfg.llm.claude_model ?? 'sonnet';
+  renderEngines();
+}
+
+const ENG = {gemini: ['Gemini 무료', 'GitHub Secret: GEMINI_API_KEY'], claude: ['Claude 구독', 'GitHub Secret: CLAUDE_CODE_OAUTH_TOKEN'], github: ['GitHub Models 무료', '별도 키 불필요']};
+function renderEngines(){
+  const order = cfg.llm.order ?? ['gemini', 'claude', 'github'];
+  const all = [...order, ...Object.keys(ENG).filter(e => !order.includes(e))];
+  $('engList').innerHTML = all.map((e) => {
+    const on = order.includes(e), i = order.indexOf(e);
+    return `<div class="item"><input type="checkbox" data-eng-toggle="${e}" ${on ? 'checked' : ''} title="사용">
+      <span class="name"><b>${on ? (i + 1) + '순위 · ' : ''}${ENG[e][0]}</b><div class="hint" style="margin:0">${ENG[e][1]}</div></span>
+      ${on ? `<button class="ghost" data-eng-up="${e}" ${i === 0 ? 'disabled' : ''} aria-label="위로">▲</button>
+              <button class="ghost" data-eng-down="${e}" ${i === order.length - 1 ? 'disabled' : ''} aria-label="아래로">▼</button>` : ''}</div>`;
+  }).join('');
 }
 
 function renderStatus(){
@@ -235,6 +256,8 @@ function collect(){
   cfg.summary.first_run_lookback_hours = Math.max(1, Math.min(72, parseInt($('lookback').value) || 12));
   cfg.llm.gemini_model = $('gModel').value.trim() || 'gemini-flash-latest';
   cfg.llm.github_model = $('ghModel').value.trim() || 'openai/gpt-4.1-mini';
+  cfg.llm.claude_model = $('cModel').value;
+  cfg.llm.order ??= ['gemini', 'claude', 'github'];
 }
 
 async function save(run){
@@ -263,9 +286,19 @@ document.addEventListener('click', (e) => {
   else if (d.kwDel) { const [t, i] = d.kwDel.split(':'); cfg.keywords[t].splice(+i, 1); render(); setDirty(); }
   else if (d.kwAdd) { addKw(d.kwAdd); }
   else if (d.wlDel !== undefined) { cfg.watchlist.splice(+d.wlDel, 1); render(); setDirty(); }
+  else if (d.engUp || d.engDown) {
+    const o = cfg.llm.order ??= ['gemini', 'claude', 'github']; const e = d.engUp || d.engDown; const i = o.indexOf(e); const j = d.engUp ? i - 1 : i + 1;
+    if (j >= 0 && j < o.length) { [o[i], o[j]] = [o[j], o[i]]; renderEngines(); setDirty(); }
+  }
   else if (d.tDel) { cfg.schedule.daily = cfg.schedule.daily.filter(t => t !== d.tDel); render(); setDirty(); }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.dataset.engToggle) {
+    const e2 = e.target.dataset.engToggle; const o = cfg.llm.order ??= ['gemini', 'claude', 'github'];
+    cfg.llm.order = e.target.checked ? [...o, e2] : o.filter(x => x !== e2);
+    if (!cfg.llm.order.length) $('saveMsg').textContent = '⚠️ 엔진이 모두 꺼지면 요약 없이 목록만 전송됩니다';
+    renderEngines(); setDirty(); return;
+  }
   if (e.target.dataset.chToggle !== undefined) { cfg.channels[+e.target.dataset.chToggle].enabled = e.target.checked; setDirty(); }
   else if (e.target.closest('#app') && !e.target.dataset.kwIn && e.target.id !== 'chIn' && !e.target.id.startsWith('wl') && e.target.id !== 'tIn') {
     if (e.target.id === 'wDay') $('wTime').disabled = e.target.value === 'off';

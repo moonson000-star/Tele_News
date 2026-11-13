@@ -90,6 +90,7 @@ def fetch_channel(
     session: requests.Session | None = None,
     fetch=None,
     sleep: float = 1.0,
+    now: datetime | None = None,
 ) -> list[Message]:
     """last_id 이후의 새 메시지를 오래된 순으로 반환.
 
@@ -97,7 +98,7 @@ def fetch_channel(
     """
     session = session or requests.Session()
     fetch = fetch or (lambda url: _get(session, url))
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=lookback_hours)
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(hours=lookback_hours)
     collected: dict[int, Message] = {}
     url = BASE.format(ch=ch)
     for page in range(max_pages):

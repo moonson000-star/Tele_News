@@ -147,7 +147,7 @@ def run(root: Path, state_dir: Path, now: datetime | None = None, bot: Bot | Non
         st = state["channels"].setdefault(ch, {})
         try:
             msgs = fetch_channel(ch, st.get("last_id"), cfg["summary"]["first_run_lookback_hours"], fetch=fetch,
-                                 sleep=0 if fetch else 1.0)
+                                 sleep=0 if fetch else 1.0, now=now)
             st.update(error=None, last_ok=now.isoformat())
             for m in msgs:
                 d = m.to_dict()
