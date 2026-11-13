@@ -8,9 +8,7 @@ keywords:
   urgent: [공개매수, 블록딜, 우선협상대상자]
   high: [IPO, 상장, 수요예측, 유상증자, 무상증자, CB, EB, BW, 전환사채, 인수, 매각, M&A, 인수금융, 지분 매각, 경영권, 코스피, 코스닥]
   exclude: [이벤트, 광고, 무료 체험, 구독 이벤트]
-watchlist:
-  - {name: SK하이닉스, alias: []}
-  - {name: 삼성전자, alias: []}
+watchlist: []
 schedule:
   daily: ['08:00', '11:00', '15:30', '17:00']
   weekdays_only: true
