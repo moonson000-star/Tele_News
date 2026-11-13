@@ -1,23 +1,28 @@
 channels:
-  - id: example_channel
-    enabled: false
+  - {id: stockhubkr, enabled: true}
+  - {id: YeouidoStory2, enabled: true}
+  - {id: corevalue, enabled: true}
+  - {id: valuefinder, enabled: true}
+  - {id: Leading_trader, enabled: true}
 keywords:
   urgent: [공개매수, 블록딜, 우선협상대상자]
-  high: [IPO, 상장, 수요예측, 유상증자, 무상증자, CB, EB, BW, 전환사채, 인수, 매각, M&A, 인수금융, 지분 매각, 경영권]
+  high: [IPO, 상장, 수요예측, 유상증자, 무상증자, CB, EB, BW, 전환사채, 인수, 매각, M&A, 인수금융, 지분 매각, 경영권, 코스피, 코스닥]
   exclude: [이벤트, 광고, 무료 체험, 구독 이벤트]
-watchlist: []
+watchlist:
+  - {name: SK하이닉스, alias: []}
+  - {name: 삼성전자, alias: []}
 schedule:
-  daily: ["08:00", "12:00", "18:00"]
+  daily: ['08:00', '11:00', '15:30', '17:00']
   weekdays_only: true
-  weekly: "FRI 19:00"
-  urgent_alert: true
+  weekly: SAT 09:00
+  urgent_alert: false
   send_empty: false
 summary:
-  max_items: 10
-  first_run_lookback_hours: 12
+  max_items: 20
+  first_run_lookback_hours: 5
 llm:
-  order: [gemini, claude, github]
+  order: [gemini, github, claude]
   gemini_model: gemini-flash-latest
-  claude_model: sonnet
+  claude_model: haiku
   github_model: openai/gpt-4.1-mini
-dashboard_url: "https://moonson000-star.github.io/Tele_news_dashboard/"
+dashboard_url: https://moonson000-star.github.io/Tele_news_dashboard/
