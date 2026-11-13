@@ -2,7 +2,7 @@ name: news-digest
 
 on:
   schedule:
-    - cron: "7,37 * * * *"    # 30분마다 (정각 혼잡 회피). 보고 시각은 config.yaml에서 설정
+    - cron: "8,38 * * * *"    # 30분마다 (정각 혼잡 회피). 보고 시각은 config.yaml에서 설정
   workflow_dispatch: {}         # 수동 실행 / 대시보드 '저장 후 바로 실행'
 
 permissions:
