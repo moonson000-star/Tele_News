@@ -11,7 +11,7 @@ keywords:
   urgent_headline_only: true
 watchlist: []
 schedule:
-  daily: ['08:00', '11:00', '15:00', '17:00']
+  daily: ['08:00', '11:00', '14:00', '17:00', '22:00']
   weekdays_only: true
   weekly: SAT 09:00
   urgent_alert: false
