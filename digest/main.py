@@ -193,7 +193,7 @@ def run(root: Path, state_dir: Path, now: datetime | None = None, bot: Bot | Non
     if cfg["schedule"]["urgent_alert"] and not paused:
         fresh = [m for m in state["messages"] if not m.get("alerted")]
         if fresh:
-            kept, _ = classify(cluster(fresh), cfg["keywords"], cfg["watchlist"])
+            kept, _ = classify(cluster(fresh), cfg["keywords"], cfg["watchlist"], cfg["channels"])
             recent = utc_iso(now - timedelta(hours=3))   # 첫 수집 시 과거 메시지 알림 폭주 방지
             for c in kept:
                 if (c.tier == "urgent" or c.watch) and c.head["date"] >= recent:
@@ -207,7 +207,7 @@ def run(root: Path, state_dir: Path, now: datetime | None = None, bot: Bot | Non
     if flags.get("force_report") or slot:
         pending = [m for m in state["messages"] if not m.get("reported")]
         if pending or cfg["schedule"]["send_empty"] or flags.get("force_report"):
-            kept, excl = classify(cluster(pending), cfg["keywords"], cfg["watchlist"])
+            kept, excl = classify(cluster(pending), cfg["keywords"], cfg["watchlist"], cfg["channels"])
             title = "즉시 요약" if flags.get("force_report") and not slot else "뉴스 브리핑"
             if pending:
                 html, provider = build(kept, len(excl), len(pending), cfg["summary"]["max_items"], cfg["llm"], title, now, usage)
@@ -225,7 +225,7 @@ def run(root: Path, state_dir: Path, now: datetime | None = None, bot: Bot | Non
     if flags.get("force_weekly") or (not paused and due_weekly(now, cfg["schedule"]["weekly"], state.get("last_weekly_at"))):
         since = utc_iso(now - timedelta(days=7))
         week = [m for m in state["messages"] if m["date"] >= since]
-        kept, excl = classify(cluster(week), cfg["keywords"], cfg["watchlist"])
+        kept, excl = classify(cluster(week), cfg["keywords"], cfg["watchlist"], cfg["channels"])
         if week:
             html, provider = build(kept, len(excl), len(week), max(15, cfg["summary"]["max_items"] * 2),
                                    cfg["llm"], "주간 다이제스트", now, usage)

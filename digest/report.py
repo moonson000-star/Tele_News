@@ -37,7 +37,7 @@ def build(
 ) -> tuple[str, str]:
     """(HTML, provider) 반환."""
     payload = [
-        {"i": i, "p": c.tier, "ch": c.head["ch"], "t": c.head["text"]}
+        {"i": i, "p": c.tier, "ch": c.head["ch"], "t": c.head["text"], **({"w": c.weight} if c.weight != "normal" else {})}
         for i, c in enumerate(kept[:300])
     ]
     result, provider = summarize(payload, max_items, llm_cfg, usage)

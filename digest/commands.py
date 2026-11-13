@@ -21,9 +21,12 @@ def settings_text(cfg: dict, state: dict) -> str:
     lines = ["⚙️ <b>현재 설정</b>", "", f"📡 <b>채널</b> ({sum(c['enabled'] for c in ch)}/{len(ch)} 사용)"]
     for c in ch:
         err = state.get("channels", {}).get(c["id"], {}).get("error")
-        lines.append(f"{'✅' if c['enabled'] else '⏸'} @{escape(c['id'])}" + (f" ⚠️ {escape(err)}" if err else ""))
+        extra = {"high": " ↑가중치", "low": " ↓가중치"}.get(c.get("weight", "normal"), "")
+        if c.get("exclude"):
+            extra += f" · 제외 {escape(', '.join(c['exclude']))}"
+        lines.append(f"{'✅' if c['enabled'] else '⏸'} @{escape(c['id'])}{extra}" + (f" ⚠️ {escape(err)}" if err else ""))
     lines += ["", "🔑 <b>키워드</b>",
-              f"🔴 긴급: {escape(', '.join(kw['urgent']) or '-')}",
+              f"🔴 긴급{' (제목만)' if kw.get('urgent_headline_only', True) else ''}: {escape(', '.join(kw['urgent']) or '-')}",
               f"🟡 중요: {escape(', '.join(kw['high']) or '-')}",
               f"⚪ 제외: {escape(', '.join(kw['exclude']) or '-')}",
               "", "👀 <b>Watchlist</b>"]

@@ -9,7 +9,7 @@ import yaml
 
 DEFAULTS: dict = {
     "channels": [],
-    "keywords": {"urgent": [], "high": [], "exclude": []},
+    "keywords": {"urgent": [], "high": [], "exclude": [], "urgent_headline_only": True},
     "watchlist": [],
     "schedule": {
         "daily": ["08:00", "12:00", "18:00"],
@@ -22,6 +22,7 @@ DEFAULTS: dict = {
     "llm": {
         "order": ["gemini", "claude", "github"],
         "gemini_model": "gemini-flash-latest",
+        "gemini_fallback_model": "gemini-flash-lite-latest",
         "claude_model": "sonnet",
         "github_model": "openai/gpt-4.1-mini",
     },
@@ -89,12 +90,22 @@ def validate(cfg: dict) -> dict:
         if cid.lower() in seen:
             continue
         seen.add(cid.lower())
-        chans.append({"id": cid, "enabled": bool(c.get("enabled", True))})
+        ch = {"id": cid, "enabled": bool(c.get("enabled", True))}
+        weight = str(c.get("weight") or "normal").lower()
+        if weight not in ("high", "normal", "low"):
+            raise ConfigError(f"channels[{i}].weight: high / normal / low 중 하나여야 합니다 ({weight})")
+        if weight != "normal":
+            ch["weight"] = weight
+        ex = _str_list(c.get("exclude"), f"channels[{i}].exclude")
+        if ex:
+            ch["exclude"] = ex
+        chans.append(ch)
     cfg["channels"] = chans
 
     kw = cfg["keywords"]
     for tier in ("urgent", "high", "exclude"):
         kw[tier] = _str_list(kw.get(tier), f"keywords.{tier}")
+    kw["urgent_headline_only"] = bool(kw.get("urgent_headline_only", True))
 
     wl = []
     for i, w in enumerate(cfg.get("watchlist") or []):
@@ -152,7 +163,7 @@ def load(path: Path) -> dict:
 
 
 def dump(cfg: dict) -> str:
-    return yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False, default_flow_style=None, width=200)
+    return yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False, default_flow_style=None, width=4096)
 
 
 def save(path: Path, cfg: dict) -> None:

@@ -267,3 +267,76 @@ def test_engine_order_and_skip_missing_keys(monkeypatch):
     assert cfgmod.validate({"llm": {"order": "Claude, gemini"}})["llm"]["order"] == ["claude", "gemini"]
     with pytest.raises(cfgmod.ConfigError):
         cfgmod.validate({"llm": {"order": ["gpt"]}})
+
+
+# ---------- 2차 개선 ----------
+def test_link_preview_title_is_captured():
+    html = '''<div class="tgme_widget_message" data-post="yd/5">
+      <div class="tgme_widget_message_text"><a href="https://n.news.naver.com/a/1">https://n.news.naver.com/a/1</a></div>
+      <a class="tgme_widget_message_link_preview" href="https://n.news.naver.com/a/1">
+        <div class="link_preview_site_name">네이버 뉴스</div>
+        <div class="link_preview_title">○○社, △△ 인수 추진</div>
+        <div class="link_preview_description">본문 요약 문장</div></a>
+      <a class="tgme_widget_message_date"><time datetime="2026-11-12T01:00:00+00:00"></time></a></div>'''
+    [m] = parse_page(html, "yd")
+    assert m.text.splitlines()[0] == "○○社, △△ 인수 추진 (네이버 뉴스)"
+    assert "본문 요약 문장" in m.text and m.url == "https://n.news.naver.com/a/1"
+
+
+def test_urgent_headline_only_and_channel_rules():
+    kw = {"urgent": ["공개매수"], "high": ["의무공개매수"], "exclude": [], "urgent_headline_only": True}
+    policy = M("a/1", "[연합] 자본시장 간담회 개최\n• 의무공개매수 개선은 소액주주 보호와…")
+    deal = M("a/2", "[속보] △△, ○○ 공개매수 신고서 제출\n• 주당 3만원")
+    k, _ = classify(cluster([policy, deal]), kw, [])
+    tiers = {c.head["key"]: c.tier for c in k}
+    assert tiers == {"a/1": "high", "a/2": "urgent"}
+    from digest.analyze import headline
+    assert headline("[현대차증권 반도체 윤동욱]\n에프엔에스테크 공개매수 결정\n본문") .endswith("공개매수 결정")
+    kw["urgent_headline_only"] = False
+    k, _ = classify(cluster([policy]), kw, [])
+    assert k[0].tier == "urgent"
+    # 채널별 제외·가중치
+    chans = [{"id": "a", "exclude": ["[PR Newswire]"]}, {"id": "b", "weight": "low"}, {"id": "c", "weight": "high"}]
+    msgs = [M("a/9", "[PR Newswire] 미국 소형주 배당 선언"), M("b/1", "B 채널 일반 기사 본문입니다 길게 작성"),
+            M("c/1", "C 채널 일반 기사 본문입니다 다르게 작성"), M("b/2", "[PR Newswire] 다른 채널은 제외 안 됨 본문")]
+    k, ex = classify(cluster(msgs), {"urgent": [], "high": [], "exclude": []}, [], chans)
+    assert [c.head["key"] for c in ex] == ["a/9"]
+    assert k[0].head["ch"] == "c" and k[-1].weight == "low"
+
+
+def test_caption_merges_into_same_channel_report_only():
+    long_ = M("cv/1", "[NH] 지엔씨에너지 3Q Review: 수주잔고 7,264억원 역대 최대, 매출 836억원 +20% 영업이익 75억원")
+    cap = M("cv/2", "지엔씨에너지 수주잔고 추이", date="2026-11-12T01:10:00+00:00")
+    cs = cluster([long_, cap])
+    assert len(cs) == 1 and [m["key"] for m in cs[0].msgs] == ["cv/1", "cv/2"]
+    other = M("zz/3", "지엔씨에너지 수주잔고 추이", date="2026-11-12T01:20:00+00:00")   # 다른 채널 캡션은 합치지 않음
+    assert len(cluster([long_, other])) == 2
+
+
+def test_post_json_retries_then_sse(monkeypatch):
+    class R:
+        def __init__(self, code, text, headers=None):
+            self.status_code, self.text, self.headers = code, text, headers or {}
+        def raise_for_status(self):
+            if self.status_code >= 400: raise RuntimeError(self.status_code)
+        def json(self):
+            import json as j; return j.loads(self.text)
+    seq = [R(503, ""), R(200, 'data: {"choices":[{"delta":{"content":"{\\"a\\":"}}]}\ndata: {"choices":[{"delta":{"content":"1}"}}]}\ndata: [DONE]')]
+    monkeypatch.setattr(llm.requests, "post", lambda *a, **k: seq.pop(0))
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    d = llm._post_json("u", {}, {}, 5)
+    assert d["choices"][0]["message"]["content"] == '{"a":1}'
+    seq[:] = [R(200, "<html>oops</html>", {"content-type": "text/html"})]
+    with pytest.raises(RuntimeError, match="JSON이 아닌 응답"):
+        llm._post_json("u", {}, {}, 5)
+
+
+def test_gemini_falls_back_to_second_model(monkeypatch):
+    used = []
+    def fake(url, headers, body, timeout, **k):
+        used.append(url.split("/models/")[1].split(":")[0])
+        if "lite" not in url: raise RuntimeError("503")
+        return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
+    monkeypatch.setattr(llm, "_post_json", fake)
+    assert llm.call_gemini("s", "u", "gemini-flash-latest", "k", fallback_model="gemini-flash-lite-latest") == "ok"
+    assert used == ["gemini-flash-latest", "gemini-flash-lite-latest"]

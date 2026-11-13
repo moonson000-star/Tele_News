@@ -1,13 +1,16 @@
 channels:
-  - {id: stockhubkr, enabled: true}
-  - {id: YeouidoStory2, enabled: true}
-  - {id: corevalue, enabled: true}
-  - {id: valuefinder, enabled: true}
-  - {id: Leading_trader, enabled: true}
+- id: stockhubkr
+  enabled: true
+  exclude: ['[PR Newswire]', '[SEC Form 144]', MOC 불균형]
+- {id: YeouidoStory2, enabled: true}
+- {id: corevalue, enabled: true}
+- {id: valuefinder, enabled: true}
+- {id: Leading_trader, enabled: true}
 keywords:
-  urgent: [공개매수, 블록딜, 우선협상대상자]
-  high: [IPO, 상장, 수요예측, 유상증자, 무상증자, CB, EB, BW, 전환사채, 인수, 매각, M&A, 인수금융, 지분 매각, 경영권, 코스피, 코스닥]
-  exclude: [이벤트, 광고, 무료 체험, 구독 이벤트]
+  urgent: [공개매수 신고, 공개매수 결정, 공개매수가, 블록딜, 시간외 대량매매, 우선협상대상자, 주식매매계약, SPA 체결, 경영권 분쟁, 상장폐지 결정]
+  high: [IPO, 수요예측, 공모가, 증권신고서, 상장예비심사, 유상증자, 제3자배정, 전환사채, 교환사채, 신주인수권부사채, CB 발행, EB 발행, M&A, 인수 추진, 인수 협상, 인수전, 매각 추진, 매각 주관, 예비입찰, 본입찰, 합병, 인적분할, 물적분할, 지주사 전환, 지분 매각, 경영권, 인수금융, PEF, 사모펀드, 자사주 소각, 자사주 매입, 주주환원, 밸류업, 의무공개매수, 상법 개정]
+  exclude: ['[광고]', (광고), 구독 이벤트, 무료 체험, 추첨 이벤트]
+  urgent_headline_only: true
 watchlist: []
 schedule:
   daily: ['08:00', '11:00', '15:30', '17:00']
@@ -15,12 +18,11 @@ schedule:
   weekly: SAT 09:00
   urgent_alert: false
   send_empty: false
-summary:
-  max_items: 20
-  first_run_lookback_hours: 5
+summary: {max_items: 20, first_run_lookback_hours: 5}
 llm:
   order: [gemini, github, claude]
   gemini_model: gemini-flash-latest
+  gemini_fallback_model: gemini-flash-lite-latest
   claude_model: haiku
   github_model: openai/gpt-4.1-mini
 dashboard_url: https://moonson000-star.github.io/Tele_news_dashboard/

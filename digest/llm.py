@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 
 import requests
 
@@ -27,7 +28,7 @@ SYSTEM = (
     "너는 한국 투자은행(IB) 뱅커를 위한 뉴스 브리핑 담당자다. "
     "입력은 텔레그램 뉴스 채널 메시지 목록이며, 각 항목에는 번호(i)와 우선순위(p: urgent/high/normal)가 있다. "
     "할 일: (1) 같은 사건을 다룬 항목은 하나로 묶는다. (2) IB 업무(IPO·ECM·DCM·M&A·인수금융·지배구조·규제) 관점에서 중요도 순으로 고른다. "
-    "p가 urgent/high인 항목을 우선 고려한다. (3) 각 항목을 한국어 한 문장(60자 이내)으로 요약한다. 숫자·기업명은 원문 그대로 쓰고 추측하지 않는다. "
+    "p가 urgent/high인 항목을 우선 고려하고, w(채널 가중치)가 high면 중요도를 높이고 low면 낮춘다. (3) 각 항목을 한국어 한 문장(60자 이내)으로 요약한다. 숫자·기업명은 원문 그대로 쓰고 추측하지 않는다. "
     "출력은 JSON 하나만: "
     '{"overview": "전체 흐름 1~2문장", "items": [{"ids": [번호...], "section": "섹션", "headline": "요약", "importance": 1~3}]} '
     f"section은 다음 중 하나: {', '.join(SECTIONS)}. importance 3이 가장 중요."
@@ -56,36 +57,75 @@ def parse_json(text: str) -> dict | None:
     return None
 
 
-def call_gemini(system: str, user: str, model: str, api_key: str, timeout: int = 90) -> str:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+def _post_json(url: str, headers: dict, body: dict, timeout: int, retries: int = 2, backoff=(5, 15)) -> dict:
+    """POST 후 JSON 응답 반환. 일시 오류(429·5xx)는 잠시 후 재시도. 응답이 JSON이 아니면 진단 정보를 담아 예외."""
+    for attempt in range(retries + 1):
+        r = requests.post(url, headers={"Content-Type": "application/json", **headers}, json=body, timeout=timeout)
+        if r.status_code in RETRY_STATUS and attempt < retries:
+            wait = backoff[min(attempt, len(backoff) - 1)]
+            try:
+                wait = min(30, max(wait, int(r.headers.get("Retry-After", 0))))
+            except ValueError:
+                pass
+            log.info("일시 오류 %s — %s초 후 재시도 (%s/%s)", r.status_code, wait, attempt + 1, retries)
+            time.sleep(wait)
+            continue
+        r.raise_for_status()
+        try:
+            return r.json()
+        except ValueError:
+            text = r.text
+            # 스트리밍(SSE) 형식으로 온 경우: 마지막 data 줄들을 이어 붙여 처리
+            if "data:" in text:
+                chunks = []
+                for line in text.splitlines():
+                    line = line.strip()
+                    if line.startswith("data:") and line[5:].strip() not in ("", "[DONE]"):
+                        try:
+                            d = json.loads(line[5:])
+                            chunks.append(d["choices"][0].get("delta", {}).get("content") or "")
+                        except (ValueError, KeyError, IndexError):
+                            pass
+                if chunks:
+                    return {"choices": [{"message": {"content": "".join(chunks)}}]}
+            raise RuntimeError(f"JSON이 아닌 응답: HTTP {r.status_code}, content-type={r.headers.get('content-type')}, "
+                               f"본문 앞부분={text[:150]!r}") from None
+    raise RuntimeError("재시도 초과")
+
+
+def call_gemini(system: str, user: str, model: str, api_key: str, timeout: int = 90,
+                fallback_model: str | None = None) -> str:
+    """Gemini 호출. 혼잡(503 등)이 계속되면 보조 모델(fallback_model)로 한 번 더 시도."""
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
         "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
     }
-    r = requests.post(url, headers={"x-goog-api-key": api_key}, json=body, timeout=timeout)
-    r.raise_for_status()
-    data = r.json()
-    return data["candidates"][0]["content"]["parts"][0]["text"]
+    models = [model] + ([fallback_model] if fallback_model and fallback_model != model else [])
+    last: Exception | None = None
+    for mdl in models:
+        try:
+            data = _post_json(f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:generateContent",
+                              {"x-goog-api-key": api_key}, body, timeout)
+            return data["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as e:  # noqa: BLE001
+            last = e
+            log.warning("Gemini %s 실패: %s", mdl, _redact(str(e)))
+    raise RuntimeError(f"Gemini 모든 모델 실패: {_redact(str(last))}")
 
 
 def call_github(system: str, user: str, model: str, token: str, timeout: int = 90) -> str:
-    r = requests.post(
+    data = _post_json(
         "https://models.github.ai/inference/chat/completions",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
-        json={
-            "model": model,
-            "temperature": 0.2,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        },
-        timeout=timeout,
+        {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"},
+        {"model": model, "temperature": 0.2, "stream": False,
+         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+        timeout,
     )
-    r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    return data["choices"][0]["message"]["content"]
 
 
 def _claude_bin() -> str:
@@ -145,7 +185,8 @@ def summarize(items: list[dict], max_items: int, llm_cfg: dict, usage: dict | No
     """items: [{"i": int, "p": tier, "ch": str, "t": text}] → ({overview, items}, provider)."""
     available = {
         "gemini": (os.environ.get("GEMINI_API_KEY"),
-                   lambda s, u: call_gemini(s, u, llm_cfg.get("gemini_model", "gemini-flash-latest"), os.environ["GEMINI_API_KEY"])),
+                   lambda s, u: call_gemini(s, u, llm_cfg.get("gemini_model", "gemini-flash-latest"), os.environ["GEMINI_API_KEY"],
+                                           fallback_model=llm_cfg.get("gemini_fallback_model"))),
         "claude": (os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"),
                    lambda s, u: call_claude(s, u, llm_cfg.get("claude_model", "sonnet"))),
         "github": (os.environ.get("GITHUB_TOKEN"),

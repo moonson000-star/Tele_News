@@ -1,6 +1,7 @@
 """t.me/s/<channel> 웹 미리보기 수집기."""
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta, timezone
@@ -49,24 +50,44 @@ def parse_page(html: str, ch: str) -> list[Message]:
         except ValueError:
             continue
         text_node = node.select_one("div.tgme_widget_message_text")
-        if text_node is None:
-            # 사진·영상만 있는 메시지는 캡션이 없으면 건너뜀
-            continue
-        for br in text_node.find_all("br"):
-            br.replace_with("\n")
-        text = text_node.get_text().strip()
+        text, url = "", ""
+        if text_node is not None:
+            for br in text_node.find_all("br"):
+                br.replace_with("\n")
+            text = text_node.get_text().strip()
+            for a in text_node.find_all("a", href=True):
+                href = a["href"]
+                if href.startswith("http") and "t.me/" not in href:
+                    url = href
+                    break
+        # 텔레그램 링크 미리보기(기사 제목·요약). 링크만 올라온 메시지도 제목으로 내용을 알 수 있게 본문에 덧붙임
+        pv = node.select_one("a.tgme_widget_message_link_preview")
+        if pv is not None:
+            title = _txt(pv, ".link_preview_title")
+            desc = _txt(pv, ".link_preview_description")
+            site = _txt(pv, ".link_preview_site_name")
+            if title or desc:
+                if URL_ONLY_RE.fullmatch(text or ""):
+                    text = ""   # 링크만 있던 메시지는 제목을 첫 줄로
+                head = f"{title}" + (f" ({site})" if site else "")
+                text = "\n".join(x for x in [text, head.strip(), desc[:300]] if x)
+            if not url and pv.get("href", "").startswith("http"):
+                url = pv["href"]
         if not text:
+            # 사진·영상만 있고 캡션·미리보기가 없는 메시지는 건너뜀
             continue
-        url = ""
-        for a in text_node.find_all("a", href=True):
-            href = a["href"]
-            if href.startswith("http") and "t.me/" not in href:
-                url = href
-                break
         t = node.select_one("a.tgme_widget_message_date time[datetime]") or node.select_one("time[datetime]")
         date = t["datetime"] if t else datetime.now(timezone.utc).isoformat()
         out.append(Message(ch=ch, id=mid, date=_to_utc_iso(date), text=text, link=f"https://t.me/{pch}/{mid}", url=url))
     return out
+
+
+URL_ONLY_RE = re.compile(r"\s*https?://\S+\s*")
+
+
+def _txt(node, sel: str) -> str:
+    n = node.select_one(sel)
+    return n.get_text(" ", strip=True) if n else ""
 
 
 def _to_utc_iso(s: str) -> str:
