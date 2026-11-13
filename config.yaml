@@ -20,4 +20,4 @@ llm:
   gemini_model: gemini-flash-latest
   claude_model: sonnet
   github_model: openai/gpt-4.1-mini
-dashboard_url: ""
+dashboard_url: "https://moonson000-star.github.io/Tele_news_dashboard/"
