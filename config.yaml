@@ -2,10 +2,10 @@ channels:
 - id: stockhubkr
   enabled: true
   exclude: ['[PR Newswire]', '[SEC Form 144]', MOC 불균형]
-- {id: YeouidoStory2, enabled: true}
-- {id: corevalue, enabled: true}
+- {id: YeouidoStory2, enabled: true, weight: high}
+- {id: corevalue, enabled: true, weight: high}
 - {id: valuefinder, enabled: true}
-- {id: Leading_trader, enabled: true}
+- {id: Leading_trader, enabled: true, weight: low}
 keywords:
   urgent: [공개매수 신고, 공개매수 결정, 공개매수가, 블록딜, 시간외 대량매매, 우선협상대상자, 주식매매계약, SPA 체결, 경영권 분쟁, 상장폐지 결정]
   high: [IPO, 수요예측, 공모가, 증권신고서, 상장예비심사, 유상증자, 제3자배정, 전환사채, 교환사채, 신주인수권부사채, CB 발행, EB 발행, M&A, 인수 추진, 인수 협상, 인수전, 매각 추진, 매각 주관, 예비입찰, 본입찰, 합병, 인적분할, 물적분할, 지주사 전환, 지분 매각, 경영권, 인수금융, PEF, 사모펀드, 자사주 소각, 자사주 매입, 주주환원, 밸류업, 의무공개매수, 상법 개정]
