@@ -168,7 +168,9 @@ def classify(clusters: list[Cluster], keywords: dict, watchlist: list[dict],
         c.weight = min((rules.get(m["ch"].lower(), {}).get("weight", "normal") for m in c.msgs),
                        key=lambda w: WEIGHT_ORDER.get(w, 1))
         kept.append(c)
-    kept.sort(key=lambda c: (TIER_ORDER[c.tier], WEIGHT_ORDER.get(c.weight, 1), c.head["date"]))
+    # 같은 등급·가중치 안에서는 최신순 (메시지가 많이 쌓였을 때 최신 뉴스가 뒤로 밀리지 않도록)
+    kept.sort(key=lambda c: max(m["date"] for m in c.msgs), reverse=True)
+    kept.sort(key=lambda c: (TIER_ORDER[c.tier], WEIGHT_ORDER.get(c.weight, 1)))
     return kept, excluded
 
 

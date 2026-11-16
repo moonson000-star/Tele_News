@@ -210,7 +210,11 @@ def run(root: Path, state_dir: Path, now: datetime | None = None, bot: Bot | Non
             kept, excl = classify(cluster(pending), cfg["keywords"], cfg["watchlist"], cfg["channels"])
             title = "즉시 요약" if flags.get("force_report") and not slot else "뉴스 브리핑"
             if pending:
-                html, provider = build(kept, len(excl), len(pending), cfg["summary"]["max_items"], cfg["llm"], title, now, usage)
+                prev = state.get("last_report_at")
+                since = (datetime.fromisoformat(prev) if prev
+                         else datetime.fromisoformat(min(m["date"] for m in pending))).astimezone(KST)
+                html, provider = build(kept, len(excl), len(pending), cfg["summary"]["max_items"], cfg["llm"], title, now,
+                                       since=since, usage=usage)
             else:
                 html, provider = f"📊 <b>{title}</b> · 지난 보고 이후 새 메시지 없음", "none"
             bot.send(html)
@@ -228,7 +232,7 @@ def run(root: Path, state_dir: Path, now: datetime | None = None, bot: Bot | Non
         kept, excl = classify(cluster(week), cfg["keywords"], cfg["watchlist"], cfg["channels"])
         if week:
             html, provider = build(kept, len(excl), len(week), max(15, cfg["summary"]["max_items"] * 2),
-                                   cfg["llm"], "주간 다이제스트", now, usage)
+                                   cfg["llm"], "주간 다이제스트", now, since=now - timedelta(days=7), usage=usage)
         else:
             html, provider = "📅 <b>주간 다이제스트</b> · 최근 7일 수집 메시지 없음", "none"
         bot.send(html)

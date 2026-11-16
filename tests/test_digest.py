@@ -340,3 +340,21 @@ def test_gemini_falls_back_to_second_model(monkeypatch):
     monkeypatch.setattr(llm, "_post_json", fake)
     assert llm.call_gemini("s", "u", "gemini-flash-latest", "k", fallback_model="gemini-flash-lite-latest") == "ok"
     assert used == ["gemini-flash-latest", "gemini-flash-lite-latest"]
+
+
+def test_newest_first_within_tier_and_period_header(monkeypatch):
+    old = M("a/1", "오래된 일반 기사 본문 첫째", date="2026-11-14T08:00:00+00:00")
+    new = M("a/2", "최신 일반 기사 본문 둘째 내용", date="2026-11-15T20:00:00+00:00")
+    hi = M("a/3", "○○ 유상증자 결정 공시", date="2026-11-14T09:00:00+00:00")
+    k, _ = classify(cluster([old, new, hi]), {"urgent": [], "high": ["유상증자"], "exclude": []}, [])
+    assert [c.head["key"] for c in k] == ["a/3", "a/2", "a/1"]
+    seen = {}
+    def fake(items, n, cfg, usage=None):
+        seen["ids"] = [i["i"] for i in items]
+        return None, "none"
+    monkeypatch.setattr(report, "summarize", fake)
+    since = datetime(2026, 11, 14, 17, 10, tzinfo=KST)
+    now = datetime(2026, 11, 16, 8, 44, tzinfo=KST)
+    html, _ = report.build(k, 0, 3, 10, {}, "뉴스 브리핑", now, since=since)
+    assert "🕒 11/14(토) 17:10 ~ 11/16(월) 08:44 · 수집 3건" in html
+    assert seen["ids"] == [0, 1, 2]

@@ -200,8 +200,8 @@ def summarize(items: list[dict], max_items: int, llm_cfg: dict, usage: dict | No
     for name, fn in providers:
         try:
             chunks = _chunks(items, name)
-            if len(chunks) > 8:
-                chunks = chunks[:8]   # 과도한 호출 방지(우선순위순 정렬되어 있으므로 상위만)
+            if len(chunks) > 10:
+                chunks = chunks[:10]   # 과도한 호출 방지(우선순위순 정렬되어 있으므로 상위만)
             merged = {"overview": "", "items": []}
             for ch in chunks:
                 per = max_items if len(chunks) == 1 else max(3, max_items // len(chunks) + 2)

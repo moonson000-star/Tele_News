@@ -8,7 +8,12 @@ from .analyze import Cluster, first_line
 from .llm import SECTIONS, summarize
 
 KDAY = "월화수목금토일"
+MAX_LLM_ITEMS = 600   # 요약 엔진에 넘기는 최대 묶음 수(많으면 엔진 쪽에서 나눠 호출)
 SECTION_ICON = {"딜·ECM": "📌", "M&A": "🤝", "자본시장·규제": "🏛", "매크로·시장": "🌐", "산업·기업": "🏭", "기타": "🗂"}
+
+
+def _fmt(d: datetime) -> str:
+    return f"{d.month}/{d.day}({KDAY[d.weekday()]}) {d:%H:%M}"
 
 
 def _links(c: Cluster) -> str:
@@ -33,12 +38,13 @@ def build(
     llm_cfg: dict,
     title: str,
     now: datetime,
+    since: datetime | None = None,
     usage: dict | None = None,
 ) -> tuple[str, str]:
     """(HTML, provider) 반환."""
     payload = [
         {"i": i, "p": c.tier, "ch": c.head["ch"], "t": c.head["text"], **({"w": c.weight} if c.weight != "normal" else {})}
-        for i, c in enumerate(kept[:300])
+        for i, c in enumerate(kept[:MAX_LLM_ITEMS])
     ]
     result, provider = summarize(payload, max_items, llm_cfg, usage)
 
@@ -67,7 +73,12 @@ def build(
             sections[sec].append((main, hl, int(it.get("importance", 1) or 1)))
 
     lines = [f"📊 <b>{escape(title)}</b> · {now.month}/{now.day}({KDAY[now.weekday()]}) {now:%H:%M}"]
-    lines.append(f"수집 {raw_count}건 → 중복 제거 후 {len(kept) + excluded_count}건 → 핵심 정리")
+    if since:
+        lines.append(f"🕒 {_fmt(since)} ~ {_fmt(now)} · 수집 {raw_count}건 → 중복 제거 후 {len(kept) + excluded_count}건")
+    else:
+        lines.append(f"수집 {raw_count}건 → 중복 제거 후 {len(kept) + excluded_count}건 → 핵심 정리")
+    if len(kept) > MAX_LLM_ITEMS:
+        lines.append(f"<i>※ 묶음 {len(kept)}개 중 우선순위·최신순 상위 {MAX_LLM_ITEMS}개를 요약 대상으로 사용</i>")
     if overview:
         lines.append(f"<i>{escape(overview)}</i>")
 
