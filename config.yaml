@@ -12,15 +12,15 @@ keywords:
 watchlist: []
 schedule:
   daily: ['08:00', '11:00', '14:00', '17:00', '22:00']
-  weekdays_only: true
+  weekdays_only: false
   weekly: SAT 09:00
   urgent_alert: false
   send_empty: false
 summary:
-  max_items: 20
+  max_items: 50
   first_run_lookback_hours: 5
 llm:
-  order: [gemini, claude, github]
+  order: [gemini, github, claude]
   gemini_model: gemini-flash-latest
   gemini_fallback_model: gemini-flash-lite-latest
   claude_model: haiku
