@@ -358,3 +358,55 @@ def test_newest_first_within_tier_and_period_header(monkeypatch):
     html, _ = report.build(k, 0, 3, 10, {}, "뉴스 브리핑", now, since=since)
     assert "🕒 11/14(토) 17:10 ~ 11/16(월) 08:44 · 수집 3건" in html
     assert seen["ids"] == [0, 1, 2]
+
+
+# ---------- telegram 재시도 ----------
+class _Resp:
+    def __init__(self, status, data=None):
+        self.status_code, self._data = status, data
+
+    def json(self):
+        if self._data is None:
+            raise ValueError("not json")
+        return self._data
+
+
+def _fake_post(monkeypatch, responses):
+    from digest import telegram
+    calls = []
+    def post(url, json=None, timeout=None):
+        calls.append(url)
+        r = responses.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+    monkeypatch.setattr(telegram.requests, "post", post)
+    monkeypatch.setattr(telegram.time, "sleep", lambda s: None)
+    return telegram.Bot("T", "1"), calls
+
+
+def test_telegram_retries_bad_gateway(monkeypatch):
+    import requests
+    bot, calls = _fake_post(monkeypatch, [
+        _Resp(502, {"ok": False, "description": "Bad Gateway"}),
+        _Resp(502, None),                                  # HTML 응답
+        requests.ConnectionError("x"),
+        _Resp(200, {"ok": True, "result": {"message_id": 1}}),
+    ])
+    assert bot._call("sendMessage", text="hi") == {"message_id": 1}
+    assert len(calls) == 4
+
+
+def test_telegram_retries_network_error_then_gives_up(monkeypatch):
+    import requests
+    bot, calls = _fake_post(monkeypatch, [requests.ConnectionError("x")] * 4)
+    with pytest.raises(RuntimeError, match="네트워크 오류"):
+        bot._call("sendMessage", text="hi")
+    assert len(calls) == 4
+
+
+def test_telegram_client_error_fails_fast(monkeypatch):
+    bot, calls = _fake_post(monkeypatch, [_Resp(400, {"ok": False, "description": "Bad Request: chat not found"})])
+    with pytest.raises(RuntimeError, match="chat not found"):
+        bot._call("sendMessage", text="hi")
+    assert len(calls) == 1

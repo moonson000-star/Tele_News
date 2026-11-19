@@ -8,6 +8,7 @@ import requests
 
 log = logging.getLogger(__name__)
 LIMIT = 4000  # 메시지 최대 4096자, 여유분 확보
+RETRY_WAITS = (5, 15, 30)  # 일시 오류 시 재시도 간격(초) — 최대 3회 재시도
 
 COMMANDS = [
     ("menu", "명령어 목록·대시보드 링크"),
@@ -34,21 +35,30 @@ class Bot:
         self.chat_id = str(chat_id)
 
     def _call(self, method: str, **params):
-        for attempt in range(3):
+        """일시 오류(네트워크·5xx·429)는 잠시 후 재시도. 토큰·chat_id 오류 같은 4xx는 바로 실패."""
+        last = "재시도 초과"
+        for attempt in range(len(RETRY_WAITS) + 1):
+            wait = RETRY_WAITS[min(attempt, len(RETRY_WAITS) - 1)]
             try:
                 r = requests.post(f"{self.base}/{method}", json=params, timeout=30)
-                data = r.json()
+            except requests.RequestException as e:
+                last = f"네트워크 오류 {type(e).__name__}"
+            else:
+                try:
+                    data = r.json()
+                except ValueError:   # 게이트웨이 장애 시 HTML 응답
+                    data = {"description": f"HTTP {r.status_code}"}
                 if data.get("ok"):
                     return data["result"]
+                last = str(data.get("description") or f"HTTP {r.status_code}")
                 if r.status_code == 429:
-                    time.sleep(int(data.get("parameters", {}).get("retry_after", 3)))
-                    continue
-                raise RuntimeError(f"{method}: {data.get('description')}")
-            except requests.RequestException as e:
-                if attempt == 2:
-                    raise RuntimeError(f"{method}: 네트워크 오류 {type(e).__name__}") from None
-                time.sleep(2)
-        raise RuntimeError(f"{method}: 재시도 초과")
+                    wait = min(60, int(data.get("parameters", {}).get("retry_after", wait)))
+                elif r.status_code < 500:
+                    raise RuntimeError(f"{method}: {last}")
+            if attempt < len(RETRY_WAITS):
+                log.warning("%s 실패(%s) — %s초 후 재시도 (%s/%s)", method, last, wait, attempt + 1, len(RETRY_WAITS))
+                time.sleep(wait)
+        raise RuntimeError(f"{method}: {last}")
 
     def send(self, html: str, chat_id: str | None = None) -> None:
         for part in split_message(html):
