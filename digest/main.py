@@ -17,12 +17,13 @@ from .analyze import classify, cluster
 from .collector import ChannelUnavailable, channel_exists, fetch_channel
 from .commands import handle
 from .report import build, urgent_alert
+from .review import run_review
 from .telegram import Bot
 
 KST = ZoneInfo("Asia/Seoul")
 DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 KEEP_DAYS = 8
-COMMANDS_VERSION = 1
+COMMANDS_VERSION = 2
 
 log = logging.getLogger("digest")
 
@@ -77,6 +78,18 @@ def due_daily(now: datetime, sch: dict, last: str | None, grace_h: float = 2.0) 
                 return slot
             return None
     return None
+
+
+def due_review(now: datetime, sch: dict, last: str | None, grace_h: float = 1.5) -> bool:
+    """음성 Daily Review 시각(평일만 설정 따름). 늦게 도착하면 출근길에 쓸모없으므로 유예 1.5시간."""
+    t = sch.get("daily_review", "off")
+    if t == "off" or (sch["weekdays_only"] and now.weekday() >= 5):
+        return False
+    h, m = map(int, t.split(":"))
+    slot = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    if not (slot <= now < slot + timedelta(hours=grace_h)):
+        return False
+    return last is None or datetime.fromisoformat(last) < slot
 
 
 def due_weekly(now: datetime, weekly: str, last: str | None, grace_h: float = 6.0) -> bool:
@@ -213,8 +226,10 @@ def run(root: Path, state_dir: Path, now: datetime | None = None, bot: Bot | Non
                 prev = state.get("last_report_at")
                 since = (datetime.fromisoformat(prev) if prev
                          else datetime.fromisoformat(min(m["date"] for m in pending))).astimezone(KST)
+                logged: list = []
                 html, provider = build(kept, len(excl), len(pending), cfg["summary"]["max_items"], cfg["llm"], title, now,
-                                       since=since, usage=usage)
+                                       since=since, usage=usage, log=logged)
+                state.setdefault("report_log", []).append({"at": now.isoformat(), "kind": "report", "items": logged})
             else:
                 html, provider = f"📊 <b>{title}</b> · 지난 보고 이후 새 메시지 없음", "none"
             bot.send(html)
@@ -241,6 +256,17 @@ def run(root: Path, state_dir: Path, now: datetime | None = None, bot: Bot | Non
                                  "clusters": len(kept), "excluded": len(excl), "engine": provider})
         state["last_weekly_at"] = now.isoformat()
 
+    # 8) 음성 Daily Review
+    review_due = (not paused) and due_review(now, cfg["schedule"], state.get("last_review_at"))
+    if flags.get("force_review") or review_due:
+        engine = run_review(bot, state, cfg, now, usage)
+        result["sent"].append("review")
+        state["history"].append({"at": now.isoformat(), "kind": "review", "raw": 0, "clusters": 0, "excluded": 0,
+                                 "engine": engine})
+        state["last_review_at"] = now.isoformat()
+
+    keep = (now - timedelta(days=KEEP_DAYS)).isoformat()
+    state["report_log"] = [r for r in state.get("report_log", []) if r["at"] >= keep]
     state["history"] = state["history"][-100:]
     state["last_run_at"] = now.isoformat()
     save_state(state_path, state)

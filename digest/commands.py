@@ -36,7 +36,8 @@ def settings_text(cfg: dict, state: dict) -> str:
         lines.append("-")
     lines += ["", "⏰ <b>보고 주기</b>",
               f"정기: {', '.join(sch['daily']) or '없음'} ({'평일만' if sch['weekdays_only'] else '매일'})",
-              f"주간: {sch['weekly']} · 긴급 즉시알림: {'켜짐' if sch['urgent_alert'] else '꺼짐'}"]
+              f"주간: {sch['weekly']} · 긴급 즉시알림: {'켜짐' if sch['urgent_alert'] else '꺼짐'}",
+              f"🎧 음성 Daily Review: {sch.get('daily_review', 'off')}"]
     pu = state.get("paused_until")
     if pu:
         lines.append(f"⏸ 일시정지: {pu[:16].replace('T', ' ')}까지")
@@ -67,6 +68,8 @@ def handle(text: str, cfg: dict, state: dict, now: datetime, channel_check=None)
         return "⏳ 이번 실행에서 즉시 요약을 보냅니다.", False, {"force_report": True}
     if cmd == "weekly":
         return "⏳ 이번 실행에서 주간 다이제스트를 보냅니다.", False, {"force_weekly": True}
+    if cmd == "review":
+        return "🎧 이번 실행에서 음성 Daily Review를 만듭니다(2~5분 소요).", False, {"force_review": True}
 
     if cmd == "search":
         if not arg:

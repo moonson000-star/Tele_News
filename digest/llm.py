@@ -142,10 +142,14 @@ def _claude_bin() -> str:
     return path
 
 
-def call_claude(system: str, user: str, model: str, timeout: int = 240) -> str:
-    """Claude 구독으로 1회 요약. 도구(파일·명령 실행 등)는 모두 끈 상태로, 빈 임시 폴더에서 실행."""
-    cmd = [_claude_bin(), "-p", "--model", model, "--output-format", "json", "--tools", "",
+def call_claude(system: str, user: str, model: str, timeout: int = 240, tools: str = "") -> str:
+    """Claude 구독으로 1회 호출. 기본은 도구를 모두 끈 상태(tools="")로, 빈 임시 폴더에서 실행.
+
+    tools="WebSearch"처럼 지정하면 그 도구만 허용(파일·명령 실행 도구는 계속 차단)."""
+    cmd = [_claude_bin(), "-p", "--model", model, "--output-format", "json", "--tools", tools,
            "--system-prompt", system, "--no-session-persistence", "--strict-mcp-config"]
+    if tools:
+        cmd += ["--allowedTools", tools]
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GEMINI_API_KEY",
                                                            "TELEGRAM_BOT_TOKEN")}
     with tempfile.TemporaryDirectory() as tmp:

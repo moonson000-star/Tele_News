@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from html import escape
 
-from .analyze import Cluster, first_line
+from .analyze import URL_RE, Cluster, first_line
 from .llm import SECTIONS, summarize
 
 KDAY = "월화수목금토일"
@@ -40,8 +40,9 @@ def build(
     now: datetime,
     since: datetime | None = None,
     usage: dict | None = None,
+    log: list | None = None,
 ) -> tuple[str, str]:
-    """(HTML, provider) 반환."""
+    """(HTML, provider) 반환. log 리스트를 주면 이번 보고에 실린 항목을 기록(Daily Review 재료)."""
     payload = [
         {"i": i, "p": c.tier, "ch": c.head["ch"], "t": c.head["text"], **({"w": c.weight} if c.weight != "normal" else {})}
         for i, c in enumerate(kept[:MAX_LLM_ITEMS])
@@ -119,6 +120,27 @@ def build(
             for n, c in enumerate(rest, 1):
                 mark = "🟡 " if c.tier == "high" else ""
                 lines.append(f"{n}. {mark}{escape(first_line(c.head['text']))} {_chs(c)} {_links(c)}")
+
+    if log is not None:
+        picked: list[tuple[int, str, str, int]] = []   # (idx, section, headline, importance)
+        for c in urgent + wl:
+            i = kept.index(c)
+            picked.append((i, "긴급" if c.tier == "urgent" else "Watchlist", headline.get(i) or first_line(c.head["text"]), 3))
+        if result:
+            for sec in SECTIONS:
+                picked += [(idx, sec, hl, imp) for idx, hl, imp in sections[sec]]
+        else:
+            picked += [(kept.index(c), "기타", first_line(c.head["text"]), 2 if c.tier == "high" else 1)
+                       for c in [c for c in kept if c.tier != "urgent"][:max_items]]
+        seen: set[int] = set()
+        for idx, sec, hl, imp in picked:
+            if idx in seen:
+                continue
+            seen.add(idx)
+            c = kept[idx]
+            log.append({"section": sec, "headline": hl, "importance": imp, "tier": c.tier,
+                        "channels": c.channels, "link": c.head["link"], "url": c.head.get("url", ""),
+                        "excerpt": URL_RE.sub("", c.head["text"])[:400].strip(), "watch": bool(c.watch)})
 
     shown = len(used | {kept.index(c) for c in wl + urgent}) if result else min(len(kept), max_items + len(urgent))
     lines += ["", f"<i>표시 {shown}건 · 제외 키워드 {excluded_count}건 · 그 외 {max(0, len(kept) - shown)}건 생략 · 엔진: {provider}</i>"]

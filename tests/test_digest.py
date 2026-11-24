@@ -410,3 +410,63 @@ def test_telegram_client_error_fails_fast(monkeypatch):
     with pytest.raises(RuntimeError, match="chat not found"):
         bot._call("sendMessage", text="hi")
     assert len(calls) == 1
+
+# ---------- 음성 Daily Review ----------
+from digest import review
+from digest.main import due_review
+
+
+def test_to_speech_normalizes_for_listening():
+    t = review.to_speech("李대통령 \"美 금리\" HMM(011200.KS/매수) 3Q26 OP 1조원 YoY +370% ■ https://x.com/a 🚀 [3]")
+    assert "이 대통령" in t and "미국" in t and "2026년 3분기" in t and "영업이익" in t and "전년 대비" in t
+    assert "011200" not in t and "http" not in t and "🚀" not in t and "■" not in t and "[3]" not in t
+
+
+def test_due_review_and_collect_window():
+    sch = {"daily_review": "07:00", "weekdays_only": True}
+    tue = datetime(2026, 11, 24, 7, 7, tzinfo=KST)
+    assert due_review(tue, sch, None)
+    assert not due_review(tue, sch, tue.replace(minute=5).isoformat())
+    assert not due_review(tue.replace(hour=9), sch, None)          # 유예 1.5시간 초과
+    assert not due_review(tue + timedelta(days=4), sch, None)        # 토요일
+    assert not due_review(tue, {**sch, "daily_review": "off"}, None)
+    it = lambda link, imp: {"section": "딜·ECM", "headline": link, "importance": imp, "tier": "high", "channels": ["a"],
+                            "link": link, "url": "", "excerpt": "", "watch": False}
+    state = {"report_log": [
+        {"at": "2026-11-23T06:00:00+09:00", "kind": "report", "items": [it("old", 3)]},
+        {"at": "2026-11-23T11:07:00+09:00", "kind": "report", "items": [it("a", 1), it("b", 3)]},
+        {"at": "2026-11-23T17:07:00+09:00", "kind": "report", "items": [it("a", 1), it("c", 2)]},
+        {"at": "2026-11-23T18:00:00+09:00", "kind": "weekly", "items": [it("w", 3)]}]}
+    got = review.collect(state, datetime(2026, 11, 23, 7, 7, tzinfo=KST), tue)
+    assert [x["link"] for x in got] == ["b", "c", "a"]
+
+
+def test_run_review_sends_voice_and_split_script(monkeypatch, tmp_path):
+    long_script = "\n\n".join(["가나다라마바사 " * 60] * 12)           # 약 5,800자 → 대본 메시지 여러 개
+    monkeypatch.setattr(review, "write_script", lambda *a, **k: (
+        {"script": long_script, "key_points": ["하나", "둘", "셋"], "refs": [1],
+         "web_sources": [{"title": "뉴욕증시 마감", "url": "https://news.example/1"}]}, "claude"))
+    audio = tmp_path / "r.ogg"; audio.write_bytes(b"x")
+    monkeypatch.setattr(review, "make_audio", lambda text, cfg, d: (audio, 545.0))
+
+    class B(FakeBot):
+        def send_voice(self, path, caption=""):
+            self.voice = (str(path), caption)
+    bot = B()
+    now = datetime(2026, 11, 24, 7, 7, tzinfo=KST)
+    state = {"report_log": [{"at": "2026-11-23T17:07:00+09:00", "kind": "report", "items": [
+        {"section": "M&A", "headline": "○○ 인수 추진", "importance": 3, "tier": "high", "channels": ["a"],
+         "link": "https://t.me/a/1", "url": "", "excerpt": "본문", "watch": True}]}]}
+    eng = review.run_review(bot, state, cfgmod.validate({}), now)
+    assert eng == "claude" and "9분 5초" in bot.voice[1]
+    blocks = [m for m in bot.sent if m.startswith("<blockquote expandable>")]
+    assert len(blocks) >= 2 and all(len(m) < 4000 and m.endswith("</blockquote>") for m in blocks)
+    assert "웹 검색 출처" in bot.sent[-1] and "Watchlist 언급" in bot.sent[-1]
+
+
+def test_review_from_messages_when_no_log():
+    now = datetime(2026, 11, 24, 7, 7, tzinfo=KST)
+    state = {"messages": [M("a/1", "○○ 유상증자 결정", date="2026-11-23T08:00:00+00:00"),
+                          M("a/2", "너무 오래된 기사", date="2026-11-20T08:00:00+00:00")]}
+    items = review.from_messages(state, cfgmod.validate({"keywords": {"high": ["유상증자"]}}), now - timedelta(hours=24), now)
+    assert [i["link"] for i in items] == ["https://t.me/a/1"] and items[0]["tier"] == "high"

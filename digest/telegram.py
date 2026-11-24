@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 
 import requests
@@ -15,6 +16,7 @@ COMMANDS = [
     ("settings", "현재 설정 보기"),
     ("now", "지금까지 쌓인 메시지 즉시 요약"),
     ("weekly", "주간 다이제스트 즉시 생성"),
+    ("review", "음성 Daily Review 즉시 생성"),
     ("search", "최근 7일 검색: /search 기업명"),
     ("addch", "채널 추가: /addch @채널"),
     ("delch", "채널 삭제: /delch @채널"),
@@ -64,6 +66,18 @@ class Bot:
         for part in split_message(html):
             self._call("sendMessage", chat_id=chat_id or self.chat_id, text=part, parse_mode="HTML",
                        link_preview_options={"is_disabled": True})
+
+    def send_voice(self, path, caption: str = "") -> None:
+        """음성 메시지(OGG/Opus) 또는 오디오(MP3) 업로드."""
+        path = str(path)
+        is_ogg = path.endswith(".ogg")
+        method, field = ("sendVoice", "voice") if is_ogg else ("sendAudio", "audio")
+        with open(path, "rb") as f:
+            r = requests.post(f"{self.base}/{method}", data={"chat_id": self.chat_id, "caption": caption[:1000]},
+                              files={field: (os.path.basename(path), f)}, timeout=180)
+        data = r.json()
+        if not data.get("ok"):
+            raise RuntimeError(f"{method}: {data.get('description')}")
 
     def updates(self, offset: int | None) -> list[dict]:
         params = {"timeout": 0, "allowed_updates": ["message"]}

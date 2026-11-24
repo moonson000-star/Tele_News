@@ -17,6 +17,15 @@ DEFAULTS: dict = {
         "weekly": "FRI 19:00",
         "urgent_alert": True,
         "send_empty": False,
+        "daily_review": "07:00",
+    },
+    "review": {
+        "engine_order": ["claude", "gemini", "github"],
+        "claude_model": "sonnet",
+        "web_search": True,
+        "voice": "ko-KR-SunHiNeural",
+        "rate": "+5%",
+        "max_minutes": 10,
     },
     "summary": {"max_items": 10, "first_run_lookback_hours": 12},
     "llm": {
@@ -130,6 +139,22 @@ def validate(cfg: dict) -> dict:
         sch["weekly"] = weekly
     else:
         sch["weekly"] = "off"
+    dr = str(sch.get("daily_review") or "off").strip()
+    if dr.lower() in ("off", ""):
+        sch["daily_review"] = "off"
+    elif TIME_RE.match(dr):
+        sch["daily_review"] = f"{int(dr.split(':')[0]):02d}:{dr.split(':')[1]}"
+    else:
+        raise ConfigError(f"schedule.daily_review: 시각 형식 오류 ({dr}) — 예: 07:00 또는 off")
+    rv = cfg["review"]
+    rv["engine_order"] = [e for e in (x.lower() for x in _str_list(rv.get("engine_order"), "review.engine_order")) if e in ENGINES]
+    rv["web_search"] = bool(rv.get("web_search", True))
+    if not re.fullmatch(r"[+-]?\d{1,2}%", str(rv.get("rate", "+5%"))):
+        raise ConfigError(f"review.rate: 형식 오류 ({rv.get('rate')}) — 예: +5%")
+    try:
+        rv["max_minutes"] = max(3, min(20, int(rv.get("max_minutes", 10))))
+    except (TypeError, ValueError) as e:
+        raise ConfigError(f"review.max_minutes: 숫자 형식 오류 ({e})")
     for b in ("weekdays_only", "urgent_alert", "send_empty"):
         sch[b] = bool(sch.get(b))
 
