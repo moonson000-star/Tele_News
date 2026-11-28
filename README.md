@@ -1,11 +1,11 @@
 # 📰 텔레그램 뉴스 다이제스트 봇
 
-지정한 **공개 텔레그램 채널**의 메시지를 30분마다 수집 → 중복 제거·키워드 분류 → 정해진 시각에 **LLM(기본 순서: Gemini 무료 → Claude 구독 → GitHub Models 무료)** 으로 요약 → **내 텔레그램 봇**으로 전송합니다.
-설정은 **봇 명령어** 또는 **웹 대시보드**로 바꾸며, 다음 실행(최대 약 30분)부터 반영됩니다.
+지정한 **공개 텔레그램 채널**의 메시지를 보고 시각마다(하루 12회) 수집 → 중복 제거·키워드 분류 → 정해진 시각에 **LLM(기본 순서: Gemini 무료 → Claude 구독 → GitHub Models 무료)** 으로 요약 → **내 텔레그램 봇**으로 전송합니다.
+설정은 **봇 명령어** 또는 **웹 대시보드**로 바꾸며, 다음 실행(보고 시각 회차)부터 반영됩니다.
 
 | 구성 | 위치 |
 |---|---|
-| 실행 엔진 | GitHub Actions (`.github/workflows/digest.yml`, 30분 주기) |
+| 실행 엔진 | GitHub Actions (`.github/workflows/digest.yml`, 보고 시각 직후 하루 12회) |
 | 설정 | `config.yaml` (main 브랜치) |
 | 수집 이력·상태 | `state` 브랜치 (`state.json`, 대시보드용 `status.json`) |
 | 웹 대시보드 | `dashboard/index.html` → 별도 공개 저장소의 GitHub Pages로 배포 |
