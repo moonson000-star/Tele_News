@@ -1,0 +1,424 @@
+{
+ "updated_at": "2027-01-03T03:55:09.624674+09:00",
+ "last_report_at": "2027-01-02T22:07:19.882515+09:00",
+ "last_weekly_at": "2027-01-02T11:07:19.979684+09:00",
+ "paused_until": null,
+ "config_error": null,
+ "channels": {
+  "stockhubkr": {
+   "error": null,
+   "last_ok": "2027-01-03T03:55:09.624674+09:00",
+   "last_id": 114133,
+   "collected_total": 15242
+  },
+  "YeouidoStory2": {
+   "error": null,
+   "last_ok": "2027-01-03T03:55:09.624674+09:00",
+   "last_id": 121927,
+   "collected_total": 2032
+  },
+  "corevalue": {
+   "error": null,
+   "last_ok": "2027-01-03T03:55:09.624674+09:00",
+   "last_id": 48217,
+   "collected_total": 547
+  },
+  "valuefinder": {
+   "error": null,
+   "last_ok": "2027-01-03T03:55:09.624674+09:00",
+   "last_id": 28953,
+   "collected_total": 330
+  },
+  "Leading_trader": {
+   "error": null,
+   "last_ok": "2027-01-03T03:55:09.624674+09:00",
+   "last_id": 7342,
+   "collected_total": 520
+  }
+ },
+ "history": [
+  {
+   "at": "2026-12-28T17:07:29.744893+09:00",
+   "kind": "report",
+   "raw": 67,
+   "clusters": 62,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-28T22:07:25.507372+09:00",
+   "kind": "report",
+   "raw": 68,
+   "clusters": 59,
+   "excluded": 2,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-29T07:07:28.031309+09:00",
+   "kind": "review",
+   "raw": 0,
+   "clusters": 0,
+   "excluded": 0,
+   "engine": "claude"
+  },
+  {
+   "at": "2026-12-29T08:07:30.064267+09:00",
+   "kind": "report",
+   "raw": 55,
+   "clusters": 48,
+   "excluded": 5,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-29T11:07:26.487061+09:00",
+   "kind": "report",
+   "raw": 67,
+   "clusters": 66,
+   "excluded": 1,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-29T14:07:27.647139+09:00",
+   "kind": "report",
+   "raw": 38,
+   "clusters": 37,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-29T17:07:28.412450+09:00",
+   "kind": "report",
+   "raw": 51,
+   "clusters": 48,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-29T22:07:34.635534+09:00",
+   "kind": "report",
+   "raw": 25,
+   "clusters": 20,
+   "excluded": 2,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-30T07:07:23.790428+09:00",
+   "kind": "review",
+   "raw": 0,
+   "clusters": 0,
+   "excluded": 0,
+   "engine": "claude"
+  },
+  {
+   "at": "2026-12-30T08:07:27.187666+09:00",
+   "kind": "report",
+   "raw": 60,
+   "clusters": 45,
+   "excluded": 14,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-30T11:07:27.784921+09:00",
+   "kind": "report",
+   "raw": 74,
+   "clusters": 72,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-30T14:07:27.851918+09:00",
+   "kind": "report",
+   "raw": 41,
+   "clusters": 36,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-31T08:54:37.947590+09:00",
+   "kind": "report",
+   "raw": 108,
+   "clusters": 80,
+   "excluded": 17,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-31T11:07:23.690633+09:00",
+   "kind": "report",
+   "raw": 22,
+   "clusters": 19,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-31T14:07:25.405763+09:00",
+   "kind": "report",
+   "raw": 16,
+   "clusters": 16,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-31T17:07:25.801919+09:00",
+   "kind": "report",
+   "raw": 14,
+   "clusters": 14,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2026-12-31T22:07:21.013362+09:00",
+   "kind": "report",
+   "raw": 19,
+   "clusters": 14,
+   "excluded": 5,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-01T07:07:20.467686+09:00",
+   "kind": "review",
+   "raw": 0,
+   "clusters": 0,
+   "excluded": 0,
+   "engine": "claude"
+  },
+  {
+   "at": "2027-01-01T08:07:17.682995+09:00",
+   "kind": "report",
+   "raw": 32,
+   "clusters": 26,
+   "excluded": 5,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-01T11:07:20.631093+09:00",
+   "kind": "report",
+   "raw": 30,
+   "clusters": 28,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-01T14:07:20.388692+09:00",
+   "kind": "report",
+   "raw": 18,
+   "clusters": 18,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-01T17:07:19.367544+09:00",
+   "kind": "report",
+   "raw": 7,
+   "clusters": 7,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-01T22:07:20.023625+09:00",
+   "kind": "report",
+   "raw": 7,
+   "clusters": 7,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-02T07:07:34.225208+09:00",
+   "kind": "review",
+   "raw": 0,
+   "clusters": 0,
+   "excluded": 0,
+   "engine": "claude"
+  },
+  {
+   "at": "2027-01-02T08:07:46.228562+09:00",
+   "kind": "report",
+   "raw": 9,
+   "clusters": 9,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-02T11:07:19.979684+09:00",
+   "kind": "report",
+   "raw": 31,
+   "clusters": 29,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-02T11:07:19.979684+09:00",
+   "kind": "weekly",
+   "raw": 1145,
+   "clusters": 935,
+   "excluded": 49,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-02T14:07:20.930596+09:00",
+   "kind": "report",
+   "raw": 20,
+   "clusters": 20,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-02T17:07:19.388571+09:00",
+   "kind": "report",
+   "raw": 14,
+   "clusters": 14,
+   "excluded": 0,
+   "engine": "gemini"
+  },
+  {
+   "at": "2027-01-02T22:07:19.882515+09:00",
+   "kind": "report",
+   "raw": 42,
+   "clusters": 41,
+   "excluded": 1,
+   "engine": "gemini"
+  }
+ ],
+ "llm_usage": {
+  "2026-11-29": {
+   "claude": 2,
+   "gemini": 5
+  },
+  "2026-11-30": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-01": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-02": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-03": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-04": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-05": {
+   "claude": 1,
+   "gemini": 8
+  },
+  "2026-12-06": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-07": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-08": {
+   "claude": 2,
+   "gemini": 4
+  },
+  "2026-12-09": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-10": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-11": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-12": {
+   "claude": 1,
+   "gemini": 8
+  },
+  "2026-12-13": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-14": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-15": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-16": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-17": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-18": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-19": {
+   "claude": 1,
+   "gemini": 8
+  },
+  "2026-12-20": {
+   "claude": 2,
+   "gemini": 5
+  },
+  "2026-12-21": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-22": {
+   "claude": 2,
+   "gemini": 4
+  },
+  "2026-12-23": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-24": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-25": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-26": {
+   "claude": 1,
+   "gemini": 8
+  },
+  "2026-12-27": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-28": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-29": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2026-12-30": {
+   "claude": 1,
+   "gemini": 3
+  },
+  "2026-12-31": {
+   "gemini": 5
+  },
+  "2027-01-01": {
+   "claude": 1,
+   "gemini": 5
+  },
+  "2027-01-02": {
+   "claude": 1,
+   "gemini": 8
+  },
+  "2027-01-03": {}
+ },
+ "message_count_7d": 1242
+}
